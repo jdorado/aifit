@@ -1,8 +1,12 @@
 import { createContext, useContext } from 'react'
-import { API_BASE_URL, apiFetch } from './api'
+import { API_BASE_URL, apiFetch, isProd } from './api'
 
 // What the app needs from sign-in, whichever way this device is signed in:
 // the API's own device session (no sign-in SDK) or Privy (first sign-in).
+// In production the app origin proxies these endpoints to the API (vercel.json),
+// so Safari treats the session cookie as first-party.
+const DEVICE_API = isProd ? '' : API_BASE_URL
+
 export type AuthValue = {
   ready: boolean
   authenticated: boolean
@@ -54,7 +58,7 @@ export type DeviceIdentity = { subject: string; email: string | null }
 export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
   if (!deviceHint()) return null
   try {
-    const response = await apiFetch(`${API_BASE_URL}/v1/device/me`)
+    const response = await apiFetch(`${DEVICE_API}/v1/device/me`)
     if (!response.ok) {
       if (response.status === 401) deviceHint(false)
       return null
@@ -68,7 +72,7 @@ export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
 
 /** First sign-in on a device: a verified Privy token asks the API for this device's own session. */
 export const mintDeviceSession = async (accessToken: string) => {
-  const response = await apiFetch(`${API_BASE_URL}/v1/device/session`, {
+  const response = await apiFetch(`${DEVICE_API}/v1/device/session`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
   })
@@ -77,7 +81,7 @@ export const mintDeviceSession = async (accessToken: string) => {
 
 export const endDeviceSession = async () => {
   deviceHint(false)
-  await apiFetch(`${API_BASE_URL}/v1/device/session`, { method: 'DELETE' }).catch(() => undefined)
+  await apiFetch(`${DEVICE_API}/v1/device/session`, { method: 'DELETE' }).catch(() => undefined)
 }
 
 /** The app opened on this device's own session: signed in, no SDK, no token. */

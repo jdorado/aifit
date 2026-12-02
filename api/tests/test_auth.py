@@ -239,13 +239,14 @@ def test_device_endpoints_mint_renew_and_end_the_cookie(monkeypatch):
     from aifit_api import main
 
     monkeypatch.setattr(main, "db", SimpleNamespace(device_sessions=_DeviceSessions()))
+    monkeypatch.setattr(auth.device_sessions, "COOKIE_DOMAIN", "example.test")
     main.app.dependency_overrides[main.require_privy_identity] = lambda: auth.Identity("did:privy:owner", "owner@example.com")
     try:
         client = TestClient(main.app, base_url="https://api.example.test")
         assert client.get("/v1/device/me").status_code == 401
         minted = client.post("/v1/device/session")
         cookie = minted.headers["set-cookie"].lower()
-        for part in ("__host-aifit_device=", "httponly", "secure", "samesite=lax", "max-age=7776000", "path=/"):
+        for part in ("aifit_device=", "httponly", "secure", "samesite=lax", "max-age=7776000", "path=/", "domain=example.test"):
             assert part in cookie
         assert client.get("/v1/device/me").json() == {"subject": "did:privy:owner", "email": "owner@example.com"}
         assert client.delete("/v1/device/session").status_code == 204

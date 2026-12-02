@@ -27,6 +27,7 @@ services:
       EZ_BINDINGS_FILE: /run/secrets/aifit-api-bindings.json
       AIFIT_MODEL_POLICY_FILE: /run/config/aifit-model-policy.json
       PORT: "18182"
+      AIFIT_DEVICE_COOKIE_DOMAIN: aifit.living
     volumes:
       - /etc/aifit/aifit-api-bindings.json:/run/secrets/aifit-api-bindings.json:ro
       - /etc/aifit/aifit-application-token:/run/secrets/aifit-application-token:ro
