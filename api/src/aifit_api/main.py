@@ -435,6 +435,7 @@ async def health() -> dict:
 
 @app.post("/v1/device/session")
 async def mint_device_session(response: Response, identity: Identity = Depends(require_privy_identity)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
     device_sessions.set_cookie(response, await device_sessions.mint(db, identity.subject, identity.email))
     return {"subject": identity.subject, "email": identity.email}
 
@@ -442,6 +443,7 @@ async def mint_device_session(response: Response, identity: Identity = Depends(r
 @app.get("/v1/device/me")
 async def device_me(response: Response,
                     device_token: str | None = Cookie(default=None, alias=device_sessions.COOKIE)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
     session = await device_sessions.lookup(db, device_token, renew=True)
     if not session:
         raise HTTPException(401, "Sign in required.")
@@ -452,6 +454,7 @@ async def device_me(response: Response,
 @app.delete("/v1/device/session", status_code=204)
 async def end_device_session(response: Response,
                              device_token: str | None = Cookie(default=None, alias=device_sessions.COOKIE)) -> None:
+    response.headers["Cache-Control"] = "no-store"
     await device_sessions.revoke(db, device_token)
     device_sessions.clear_cookie(response)
 

@@ -5,13 +5,18 @@ every GET /v1/device/me) and is revoked by deleting its document. A cookie
 resolves to the same verified Privy subject that minted it.
 """
 import hashlib
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Response
 
-COOKIE = "__Host-aifit_device"
+COOKIE = "aifit_device"
 LIFETIME = timedelta(days=90)
+# The app origin proxies the device endpoints so Safari sees a first-party
+# Set-Cookie (it caps cookies set by a differently addressed server at 7 days);
+# the cookie is scoped to the site so credentialed calls to the API host carry it.
+COOKIE_DOMAIN = os.getenv("AIFIT_DEVICE_COOKIE_DOMAIN", "").strip() or None
 
 
 def _digest(token: str) -> str:
@@ -20,11 +25,11 @@ def _digest(token: str) -> str:
 
 def set_cookie(response: Response, token: str) -> None:
     response.set_cookie(COOKIE, token, max_age=int(LIFETIME.total_seconds()), path="/",
-                        httponly=True, secure=True, samesite="lax")
+                        domain=COOKIE_DOMAIN, httponly=True, secure=True, samesite="lax")
 
 
 def clear_cookie(response: Response) -> None:
-    response.delete_cookie(COOKIE, path="/", httponly=True, secure=True, samesite="lax")
+    response.delete_cookie(COOKIE, path="/", domain=COOKIE_DOMAIN, httponly=True, secure=True, samesite="lax")
 
 
 async def ensure_indexes(db) -> None:

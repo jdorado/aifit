@@ -1,4 +1,7 @@
 {
+  "rewrites": [
+    { "source": "/v1/device/:path*", "destination": "https://api.aifit.living/v1/device/:path*" }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
