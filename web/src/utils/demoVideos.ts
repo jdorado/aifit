@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 export type DemoVideo = {
   video_id: string
   title: string
@@ -79,7 +80,7 @@ export const fetchDemoVideos = async ({
   if (cached) cache.delete(key)
 
   const params = new URLSearchParams({ q: seed, limit: String(limit) })
-  const response = await fetch(`${apiBaseUrl}/v1/videos?${params.toString()}`, {
+  const response = await apiFetch(`${apiBaseUrl}/v1/videos?${params.toString()}`, {
     headers: await getHeaders(),
   })
   if (!response.ok) {

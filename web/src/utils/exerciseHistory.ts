@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 export type ExerciseHistoryLoad = {
   value: number
   unit: 'kg' | 'lb'
@@ -104,7 +105,7 @@ export const fetchExerciseHistory = async ({
   const params = new URLSearchParams({ limit: String(limit) })
   if (before) params.set('before', before)
   if (actAsLinkId) params.set('act_as_link_id', actAsLinkId)
-  const response = await fetch(
+  const response = await apiFetch(
     `${apiBaseUrl}/v1/exercises/${encodeURIComponent(exerciseId)}/history?${params.toString()}`,
     { headers: await getHeaders() },
   )
@@ -205,7 +206,7 @@ export const fetchRelatedExerciseHistory = async ({
 }: ExerciseHistoryFetch): Promise<ExerciseHistoryRelated> => {
   const params = new URLSearchParams({ limit: String(limit) })
   if (actAsLinkId) params.set('act_as_link_id', actAsLinkId)
-  const response = await fetch(
+  const response = await apiFetch(
     `${apiBaseUrl}/v1/exercises/${encodeURIComponent(exerciseId)}/related-history?${params.toString()}`,
     { headers: await getHeaders() },
   )

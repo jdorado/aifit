@@ -4376,13 +4376,13 @@ body {
   color: var(--ink-primary);
 }
 
-/* Keep the iPhone status area solid while the app scrolls beneath it. */
+/* Keep the iPhone status area solid (dark, under the white status text) while the app scrolls beneath it. */
 body::after {
   content: '';
   position: fixed;
   inset: 0 0 auto;
   height: env(safe-area-inset-top, 0px);
-  background: #f8fbff;
+  background: #071a35;
   pointer-events: none;
   z-index: 1000;
 }
@@ -10170,7 +10170,8 @@ body:has(.landing) {
 }
 
 .landing-header {
-  min-height: 108px;
+  min-height: calc(108px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   display: flex;
   align-items: center;
   justify-content: space-between;

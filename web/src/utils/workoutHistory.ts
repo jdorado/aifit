@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 import type { BackendWorkout } from './backendWorkoutAdapter'
 
 type WorkoutHistoryFetch = {
@@ -33,7 +34,7 @@ export const fetchWorkoutHistory = async ({
   const start = shiftDateId(end, -(Math.max(1, daysBack) - 1))
   const params = new URLSearchParams({ start, end })
   if (actAsLinkId) params.set('act_as_link_id', actAsLinkId)
-  const response = await fetch(`${apiBaseUrl}/v1/workouts?${params.toString()}`, {
+  const response = await apiFetch(`${apiBaseUrl}/v1/workouts?${params.toString()}`, {
     headers: await getHeaders(),
   })
   if (!response.ok) {

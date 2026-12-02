@@ -41,7 +41,7 @@ def _claims(**overrides) -> dict:
 
 @pytest.mark.asyncio
 async def test_privy_token_returns_real_subject(privy_key):
-    identity = await auth.require_identity(f"Bearer {_token(_claims(), privy_key)}")
+    identity = await auth.require_privy_identity(f"Bearer {_token(_claims(), privy_key)}")
     assert identity.subject == "did:privy:owner"
 
 
@@ -58,7 +58,7 @@ async def test_email_lookup_is_cached_across_requests(privy_key, monkeypatch):
     monkeypatch.setattr(auth, "_email_cache", {})
     token = _token(_claims(email=None), privy_key)
     for _ in range(3):
-        identity = await auth.require_identity(f"Bearer {token}")
+        identity = await auth.require_privy_identity(f"Bearer {token}")
         assert identity.email == "owner@example.com"
     assert len(lookups) == 1
 
@@ -67,7 +67,7 @@ async def test_email_lookup_is_cached_across_requests(privy_key, monkeypatch):
 async def test_non_privy_subject_is_rejected(privy_key):
     token = _token(_claims(sub="dev:aifit-local"), privy_key)
     with pytest.raises(HTTPException) as error:
-        await auth.require_identity(f"Bearer {token}")
+        await auth.require_privy_identity(f"Bearer {token}")
     assert error.value.status_code == 401
 
 
@@ -75,14 +75,14 @@ async def test_non_privy_subject_is_rejected(privy_key):
 async def test_wrong_audience_is_rejected(privy_key):
     token = _token(_claims(aud="another-app"), privy_key)
     with pytest.raises(HTTPException) as error:
-        await auth.require_identity(f"Bearer {token}")
+        await auth.require_privy_identity(f"Bearer {token}")
     assert error.value.status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_missing_bearer_is_rejected():
     with pytest.raises(HTTPException) as error:
-        await auth.require_identity(None)
+        await auth.require_privy_identity(None)
     assert error.value.status_code == 401
 
 
@@ -175,3 +175,80 @@ async def test_operator_credential_issuance_is_private_and_idempotent(monkeypatc
         await plugin_credentials.issue('acc_one', 'https://aifit.test', tmp_path / 'duplicate.json')
     await plugin_credentials.issue('acc_one', 'https://aifit.test', None, revoke=True)
     assert 'agent_plugin_token_hash' not in account
+
+
+class _DeviceSessions:
+    def __init__(self):
+        self.docs = []
+
+    async def insert_one(self, doc):
+        self.docs.append(doc)
+
+    async def find_one(self, query):
+        return next((d for d in self.docs
+                     if d["token_hash"] == query["token_hash"] and d["expires_at"] > query["expires_at"]["$gt"]), None)
+
+    async def find_one_and_update(self, query, update):
+        doc = await self.find_one(query)
+        if doc:
+            doc.update(update["$set"])
+        return doc
+
+    async def delete_one(self, query):
+        self.docs = [d for d in self.docs if d["token_hash"] != query["token_hash"]]
+
+
+@pytest.mark.asyncio
+async def test_device_cookie_resolves_the_minting_identity_until_revoked_or_expired(monkeypatch):
+    import hashlib
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from aifit_api import device_sessions, main
+
+    store = _DeviceSessions()
+    monkeypatch.setattr(main, "db", SimpleNamespace(device_sessions=store))
+    token = await device_sessions.mint(main.db, "did:privy:owner", "owner@example.com")
+
+    assert store.docs[0]["token_hash"] == hashlib.sha256(token.encode()).hexdigest()
+    assert token not in str(store.docs)
+    identity = await auth.require_identity(None, token)
+    assert (identity.subject, identity.email) == ("did:privy:owner", "owner@example.com")
+
+    before = store.docs[0]["expires_at"]
+    store.docs[0]["expires_at"] = datetime.now(UTC) + timedelta(days=1)
+    assert await device_sessions.lookup(main.db, token, renew=True)
+    assert store.docs[0]["expires_at"] > before - timedelta(minutes=1)
+
+    with pytest.raises(HTTPException) as unknown:
+        await auth.require_identity(None, "not-a-token")
+    assert unknown.value.status_code == 401
+
+    store.docs[0]["expires_at"] = datetime.now(UTC) - timedelta(seconds=1)
+    with pytest.raises(HTTPException):
+        await auth.require_identity(None, token)
+
+    store.docs[0]["expires_at"] = datetime.now(UTC) + timedelta(days=1)
+    await device_sessions.revoke(main.db, token)
+    with pytest.raises(HTTPException):
+        await auth.require_identity(None, token)
+
+
+def test_device_endpoints_mint_renew_and_end_the_cookie(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi.testclient import TestClient
+    from aifit_api import main
+
+    monkeypatch.setattr(main, "db", SimpleNamespace(device_sessions=_DeviceSessions()))
+    main.app.dependency_overrides[main.require_privy_identity] = lambda: auth.Identity("did:privy:owner", "owner@example.com")
+    try:
+        client = TestClient(main.app, base_url="https://api.example.test")
+        assert client.get("/v1/device/me").status_code == 401
+        minted = client.post("/v1/device/session")
+        cookie = minted.headers["set-cookie"].lower()
+        for part in ("__host-aifit_device=", "httponly", "secure", "samesite=lax", "max-age=7776000", "path=/"):
+            assert part in cookie
+        assert client.get("/v1/device/me").json() == {"subject": "did:privy:owner", "email": "owner@example.com"}
+        assert client.delete("/v1/device/session").status_code == 204
+        assert client.get("/v1/device/me").status_code == 401
+    finally:
+        main.app.dependency_overrides.clear()

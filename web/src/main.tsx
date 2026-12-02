@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { PrivyProvider, usePrivy } from '@privy-io/react-auth'
 import App from './App'
-import Landing from './Landing'
+import StartupSplash from './components/StartupSplash'
+import { AuthContext, deviceAuthValue, fetchDeviceIdentity } from './auth'
 import './style.css'
 
 const rootElement = document.querySelector<HTMLDivElement>('#app')
@@ -11,58 +11,20 @@ if (!rootElement) {
   throw new Error('App root not found')
 }
 
-const privyAppId = (process.env.PRIVY_APP_ID || '').trim()
-const privyClientId = (process.env.PRIVY_CLIENT_ID || '').trim()
-
-if (!privyAppId) {
+if (!(process.env.PRIVY_APP_ID || '').trim()) {
   throw new Error('PRIVY_APP_ID is required to initialize Privy.')
 }
 
-const AuthenticatedApp = () => {
-  const { ready, authenticated, login } = usePrivy()
-  const [error, setError] = useState<string | null>(null)
+const PrivyGate = lazy(() => import('./PrivyGate'))
 
-  if (!ready) return <Landing loading />
-  if (!authenticated) {
-    return (
-      <Landing
-        error={error}
-        onLogin={() => {
-          setError(null)
-          void (async () => {
-            try {
-              await login()
-            } catch (reason) {
-              setError(reason instanceof Error ? reason.message : 'Sign-in failed')
-            }
-          })()
-        }}
-      />
-    )
+// A device that signed in before holds the API's own session cookie and opens
+// at once without the sign-in SDK; a new device signs in with Privy once.
+const start = async (): Promise<ReactNode> => {
+  const identity = await fetchDeviceIdentity()
+  if (identity) {
+    return <AuthContext.Provider value={deviceAuthValue(identity)}><App /></AuthContext.Provider>
   }
-  return <App />
+  return <Suspense fallback={<StartupSplash />}><PrivyGate /></Suspense>
 }
 
-const app = (
-  <PrivyProvider
-    appId={privyAppId}
-    clientId={privyClientId || undefined}
-    config={{
-      loginMethods: ['google'],
-      externalWallets: {
-        disableAllExternalWallets: true,
-        walletConnect: { enabled: false },
-      },
-      // AIFit uses Privy for sign-in only, with no wallet creation or wallet UI.
-      embeddedWallets: {
-        ethereum: { createOnLogin: 'off' },
-        solana: { createOnLogin: 'off' },
-        showWalletUIs: false,
-      },
-    }}
-  >
-    <AuthenticatedApp />
-  </PrivyProvider>
-)
-
-createRoot(rootElement).render(app)
+void start().then((tree) => createRoot(rootElement).render(tree))
