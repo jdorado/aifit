@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 import { readExerciseFit, type ExerciseFit } from './exerciseFit'
 
 export type SwapCandidate = {
@@ -125,7 +126,7 @@ export const fetchSwapCandidates = async ({
   const params = new URLSearchParams({ rank_fit: String(rankFit) })
   if (actAsLinkId) params.set('act_as_link_id', actAsLinkId)
   const query = params.toString()
-  const response = await fetch(
+  const response = await apiFetch(
     `${apiBaseUrl}/v1/workouts/${encodeURIComponent(workoutId)}/exercises/${encodeURIComponent(exerciseInstanceId)}/swap-candidates${query ? `?${query}` : ''}`,
     { headers: await getHeaders(), signal },
   )

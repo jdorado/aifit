@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 import { useCallback, useEffect, useMemo, useState, type FC, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
 import type { Language } from '../i18n/strings'
@@ -134,8 +135,8 @@ const ProfileView: FC<ProfileViewProps> = ({
     try {
       const headers = await getHeaders()
       const [traineeResponse, coachResponse] = await Promise.all([
-        fetch(`${apiBaseUrl}/v1/coach-links?role=trainee`, { headers }),
-        fetch(`${apiBaseUrl}/v1/coach-links?role=coach`, { headers }),
+        apiFetch(`${apiBaseUrl}/v1/coach-links?role=trainee`, { headers }),
+        apiFetch(`${apiBaseUrl}/v1/coach-links?role=coach`, { headers }),
       ])
       if (!traineeResponse.ok || !coachResponse.ok) {
         throw new Error(`Coach links failed (${traineeResponse.status}/${coachResponse.status})`)
@@ -172,7 +173,7 @@ const ProfileView: FC<ProfileViewProps> = ({
   const patchLink = useCallback(async (linkId: string, body: Record<string, unknown>) => {
     if (!apiBaseUrl || !getHeaders) throw new Error('Coach links are unavailable')
     const headers = { 'Content-Type': 'application/json', ...await getHeaders() }
-    const response = await fetch(`${apiBaseUrl}/v1/coach-links/${encodeURIComponent(linkId)}`, {
+    const response = await apiFetch(`${apiBaseUrl}/v1/coach-links/${encodeURIComponent(linkId)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ ...body, request_id: crypto.randomUUID() }),
@@ -197,7 +198,7 @@ const ProfileView: FC<ProfileViewProps> = ({
     setInviteError(null)
     try {
       const headers = { 'Content-Type': 'application/json', ...await getHeaders() }
-      const response = await fetch(`${apiBaseUrl}/v1/coach-links`, {
+      const response = await apiFetch(`${apiBaseUrl}/v1/coach-links`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -224,7 +225,7 @@ const ProfileView: FC<ProfileViewProps> = ({
     setAcceptError(null)
     try {
       const headers = { 'Content-Type': 'application/json', ...await getHeaders() }
-      const response = await fetch(`${apiBaseUrl}/v1/coach-links/accept`, {
+      const response = await apiFetch(`${apiBaseUrl}/v1/coach-links/accept`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ invite_token: token, request_id: crypto.randomUUID() }),

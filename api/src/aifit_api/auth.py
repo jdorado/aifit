@@ -10,8 +10,9 @@ from urllib.parse import quote
 
 import httpx
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Cookie, Header, HTTPException
 
+from . import device_sessions
 
 logger = logging.getLogger("aifit.auth")
 
@@ -175,7 +176,7 @@ async def _verified_email(subject: str) -> str | None:
     return None
 
 
-async def require_identity(authorization: str | None = Header(default=None)) -> Identity:
+async def require_privy_identity(authorization: str | None = Header(default=None)) -> Identity:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Sign in required.")
     token = authorization.removeprefix("Bearer ").strip()
@@ -197,3 +198,17 @@ async def require_identity(authorization: str | None = Header(default=None)) -> 
     if not isinstance(email, str) or "@" not in email:
         email = await _verified_email(subject)
     return Identity(subject=subject, email=email.strip().lower() if isinstance(email, str) else None)
+
+
+async def require_identity(
+    authorization: str | None = Header(default=None),
+    device_token: str | None = Cookie(default=None, alias=device_sessions.COOKIE),
+) -> Identity:
+    """A Privy bearer token, else this device's session cookie minted after a Privy sign-in."""
+    if authorization:
+        return await require_privy_identity(authorization)
+    from .main import db
+    session = await device_sessions.lookup(db, device_token)
+    if not session:
+        raise HTTPException(401, "Sign in required.")
+    return Identity(subject=session["subject"], email=session.get("email"))

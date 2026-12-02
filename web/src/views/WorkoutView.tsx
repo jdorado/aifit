@@ -1,3 +1,4 @@
+import { apiFetch } from '../api'
 import type { FC } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
@@ -254,7 +255,7 @@ const WorkoutView: FC<WorkoutViewProps> = ({
         const headers = await getAuthHeaders()
         if (controller.signal.aborted) return
         const query = actAsLinkId ? `?${new URLSearchParams({ act_as_link_id: actAsLinkId })}` : ''
-        const response = await fetch(`${apiBaseUrl}/v1/workouts/${encodeURIComponent(workoutId)}/progression${query}`, { headers, signal: controller.signal })
+        const response = await apiFetch(`${apiBaseUrl}/v1/workouts/${encodeURIComponent(workoutId)}/progression${query}`, { headers, signal: controller.signal })
         if (!response.ok) throw new Error('Progression unavailable')
         const data = await response.json() as WorkoutProgression
         if (!controller.signal.aborted && data.workout_id === workoutId) setProgressionState({ key: progressionKey, data, error: false })

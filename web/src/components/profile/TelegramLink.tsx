@@ -1,3 +1,4 @@
+import { apiFetch } from '../../api'
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n'
 
@@ -40,7 +41,7 @@ export default function TelegramLink({ apiBase, getHeaders }: {
   const [message, setMessage] = useState<string | null>(null)
 
   const loadConnection = useCallback(async () => {
-    const response = await fetch(`${apiBase}/account/telegram`, { headers: await getHeaders() })
+    const response = await apiFetch(`${apiBase}/account/telegram`, { headers: await getHeaders() })
     const body = await response.json().catch(() => null)
     if (!response.ok) throw new Error(errorMessage(body, t('profile.telegramUnavailable')))
     if (!isTelegramConnection(body) || body.state === 'link') throw new Error(t('profile.telegramUnavailable'))
@@ -117,7 +118,7 @@ export default function TelegramLink({ apiBase, getHeaders }: {
     setBusy(true)
     setMessage(null)
     try {
-      const response = await fetch(`${apiBase}/account/telegram/link`, {
+      const response = await apiFetch(`${apiBase}/account/telegram/link`, {
         method: 'POST',
         headers: await getHeaders(),
       })
@@ -140,7 +141,7 @@ export default function TelegramLink({ apiBase, getHeaders }: {
     setBusy(true)
     setMessage(null)
     try {
-      const response = await fetch(`${apiBase}/account/telegram/bot`, {
+      const response = await apiFetch(`${apiBase}/account/telegram/bot`, {
         method: 'POST',
         headers: { ...(await getHeaders()), 'content-type': 'application/json' },
         body: JSON.stringify({ bot_token: value }),

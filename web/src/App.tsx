@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { overlayFitScores } from './utils/exerciseFit'
-import { usePrivy } from '@privy-io/react-auth'
+import { API_BASE_URL, apiFetch, isProd } from './api'
+import { useAuth } from './auth'
 import { marked } from 'marked'
 import { formatDurationForDisplay, normalizeWorkoutTargetText } from './utils/workoutDisplay'
 import type { WorkoutExercise, WorkoutExtra, WorkoutFeedbackPreset } from './data/testWorkout'
@@ -144,38 +145,6 @@ const selectedModelValueFor = (control: ModelControl | null): string => {
     : ''
 }
 
-const isProd = (process.env.NODE_ENV || '').trim() === 'production'
-
-const getLocalRuntimeApiBaseUrl = () => {
-  if (typeof window === 'undefined') return null
-  const hostname = window.location.hostname
-  const isLocalHost = !hostname
-    || hostname === 'localhost'
-    || hostname === '127.0.0.1'
-    || hostname === '0.0.0.0'
-    || hostname === '::1'
-  const isPrivateLan = /^10\./.test(hostname)
-    || /^192\.168\./.test(hostname)
-    || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
-    || hostname.endsWith('.local')
-  if (!isLocalHost && !isPrivateLan) return null
-  const apiHostname = hostname && hostname !== '0.0.0.0' ? hostname : 'localhost'
-  const formattedHost = apiHostname.includes(':') ? `[${apiHostname}]` : apiHostname
-  return `http://${formattedHost}:8100`
-}
-
-const apiBaseOverride = (process.env.API_BASE_URL || '').trim()
-const runtimeLocalApiBaseUrl = apiBaseOverride ? null : getLocalRuntimeApiBaseUrl()
-const API_BASE_URL = apiBaseOverride
-  ? apiBaseOverride
-  : runtimeLocalApiBaseUrl
-    ? runtimeLocalApiBaseUrl
-    : isProd
-      ? ''
-      : 'http://localhost:8100'
-const apiFetch = (input: RequestInfo | URL, init?: RequestInit) => (
-  fetch(input, init)
-)
 const isTextControlElement = (element: Element | null) => (
   element instanceof HTMLInputElement
   || element instanceof HTMLTextAreaElement
@@ -1057,7 +1026,7 @@ const App = () => {
     return `${url}${url.includes('?') ? '&' : '?'}act_as_link_id=${encodeURIComponent(linkId)}`
   }, [])
   const [privySubjectId, setPrivySubjectId] = useState<string | null>(null)
-  const privyAuth = usePrivy()
+  const privyAuth = useAuth()
   const {
     ready: privyReady,
     authenticated: privyAuthenticated,
@@ -4336,7 +4305,7 @@ const App = () => {
     const provision = async () => {
       try {
         const headers = await getPrivyAuthHeaders()
-        if (!headers.Authorization || cancelled) return
+        if (cancelled) return
         const response = await apiFetch(`${API_BASE_URL}/account`, { headers })
         if (!cancelled && response.ok) {
           const account = await response.json() as { language?: unknown }

@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import parse_qsl, quote, urlparse
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,8 +21,9 @@ from .auth import (
     require_agent_capability,
     require_agent_request,
     require_identity,
+    require_privy_identity,
 )
-from . import videos
+from . import device_sessions, videos
 from .exercise_fit import rank_candidates
 from .coach_links import (
     CoachLinkAcceptInput,
@@ -423,12 +424,36 @@ async def indexes() -> None:
     await db.accounts.create_index([("agent_plugin_token_hash", ASCENDING)], unique=True, sparse=True)
     await workouts().ensure_indexes()
     await coach_links().ensure_indexes()
+    await device_sessions.ensure_indexes(db)
 
 
 @app.get("/health")
 async def health() -> dict:
     await db.command("ping")
     return {"status": "ok"}
+
+
+@app.post("/v1/device/session")
+async def mint_device_session(response: Response, identity: Identity = Depends(require_privy_identity)) -> dict:
+    device_sessions.set_cookie(response, await device_sessions.mint(db, identity.subject, identity.email))
+    return {"subject": identity.subject, "email": identity.email}
+
+
+@app.get("/v1/device/me")
+async def device_me(response: Response,
+                    device_token: str | None = Cookie(default=None, alias=device_sessions.COOKIE)) -> dict:
+    session = await device_sessions.lookup(db, device_token, renew=True)
+    if not session:
+        raise HTTPException(401, "Sign in required.")
+    device_sessions.set_cookie(response, device_token)
+    return {"subject": session["subject"], "email": session.get("email")}
+
+
+@app.delete("/v1/device/session", status_code=204)
+async def end_device_session(response: Response,
+                             device_token: str | None = Cookie(default=None, alias=device_sessions.COOKIE)) -> None:
+    await device_sessions.revoke(db, device_token)
+    device_sessions.clear_cookie(response)
 
 
 @app.get("/account")
