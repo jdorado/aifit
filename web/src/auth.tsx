@@ -35,13 +35,30 @@ export const setSignedOutPending = (value: boolean) => {
   } catch { /* storage unavailable: nothing to remember */ }
 }
 
+// Only a device that holds a session asks the API about it: a new visitor goes
+// straight to sign-in without waiting on that round trip.
+const DEVICE_HINT_KEY = 'aifit:device'
+
+const deviceHint = (value?: boolean) => {
+  try {
+    if (value === true) localStorage.setItem(DEVICE_HINT_KEY, '1')
+    else if (value === false) localStorage.removeItem(DEVICE_HINT_KEY)
+    else return localStorage.getItem(DEVICE_HINT_KEY) === '1'
+  } catch { /* storage unavailable: the device signs in again */ }
+  return false
+}
+
 export type DeviceIdentity = { subject: string; email: string | null }
 
 /** Who this device is, from its own session cookie (renewed by this call), or null. */
 export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
+  if (!deviceHint()) return null
   try {
     const response = await apiFetch(`${API_BASE_URL}/v1/device/me`)
-    if (!response.ok) return null
+    if (!response.ok) {
+      if (response.status === 401) deviceHint(false)
+      return null
+    }
     const body = await response.json() as Partial<DeviceIdentity>
     return typeof body.subject === 'string' && body.subject ? { subject: body.subject, email: body.email ?? null } : null
   } catch {
@@ -51,13 +68,15 @@ export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
 
 /** First sign-in on a device: a verified Privy token asks the API for this device's own session. */
 export const mintDeviceSession = async (accessToken: string) => {
-  await apiFetch(`${API_BASE_URL}/v1/device/session`, {
+  const response = await apiFetch(`${API_BASE_URL}/v1/device/session`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
   })
+  if (response.ok) deviceHint(true)
 }
 
 export const endDeviceSession = async () => {
+  deviceHint(false)
   await apiFetch(`${API_BASE_URL}/v1/device/session`, { method: 'DELETE' }).catch(() => undefined)
 }
 
