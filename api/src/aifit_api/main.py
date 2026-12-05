@@ -247,6 +247,7 @@ async def account_for(identity: Identity) -> dict:
 def public_account(account: dict, setup_status: str) -> dict:
     return {"account_id": account["account_id"], "tenant_id": account["tenant_id"], "role": account["role"],
             "email": account.get("email"), "language": account.get("language"),
+            "chat_enabled": account.get("chat_enabled") is not False,
             "setup": {"status": setup_status, "agent_available": setup_status == "ready"}}
 
 

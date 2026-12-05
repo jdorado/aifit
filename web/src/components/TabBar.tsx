@@ -11,6 +11,7 @@ type TabBarProps = {
   coachContextLabel?: string
   onExitCoachMode?: () => void
   disabledTab?: TabName | null
+  hiddenTab?: TabName | null
   disabledNotice?: string
   leadingControl?: ReactNode
 }
@@ -22,6 +23,7 @@ const TabBar: FC<TabBarProps> = ({
   coachContextLabel = '',
   onExitCoachMode,
   disabledTab = null,
+  hiddenTab = null,
   disabledNotice = '',
   leadingControl = null,
 }) => {
@@ -89,7 +91,7 @@ const TabBar: FC<TabBarProps> = ({
       <div className="app-top-bar-controls">
         <nav className={`app-top-nav ${coachModeActive ? 'coach-active' : ''}`} aria-label="Primary">
           <div className="app-top-nav-track">
-            {tabs.map((tab) => {
+            {tabs.filter((tab) => tab.key !== hiddenTab).map((tab) => {
               const tabDisabled = disabledTab === tab.key
               return (
                 <button

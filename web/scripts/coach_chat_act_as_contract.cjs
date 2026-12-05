@@ -33,4 +33,12 @@ has(appSource, 'coachActAsLinkId && !coachChatEnabled', 'read-only trainee views
 has(appSource, 'act_as_link_id: coachActAsLinkId,', 'general coach chat must send the act-as link')
 has(appSource, 'coachMessagesByScope[`coach-link:${coachActAsLinkId}`]', 'coach messages must be separate from owner chat')
 
+// 7. Per-account switch (accounts.chat_enabled, absent = on) hides every chat surface.
+has(appSource, 'setAccountChatEnabled(account.chat_enabled !== false)', 'the account response must drive the chat switch')
+has(appSource, 'const coachChatEnabled = accountChatEnabled && (', 'the existing chat gate must include the account switch')
+has(appSource, "hiddenTab={accountChatEnabled ? null : 'home'}", 'the Chat tab must be hidden when the account switch is off')
+has(appSource, 'showGenerateWithCoach={accountChatEnabled}', 'coach workout generation must be hidden when the account switch is off')
+has(appSource, 'coachChatHidden={!accountChatEnabled}', 'the mini-chat button must be hidden when the account switch is off')
+has(appSource, "activeView !== 'home' || !accountChatEnabled", 'chat history must not load when the account switch is off')
+
 console.log('coach chat act-as contract passed')

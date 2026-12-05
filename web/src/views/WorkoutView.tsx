@@ -69,6 +69,7 @@ type WorkoutViewProps = {
   canLogDay: boolean
   canEditPlan: boolean
   coachChatEnabled: boolean
+  coachChatHidden: boolean
   workoutId?: string
   workoutRevision?: string
   apiBaseUrl: string
@@ -162,6 +163,7 @@ const WorkoutView: FC<WorkoutViewProps> = ({
   canLogDay,
   canEditPlan,
   coachChatEnabled,
+  coachChatHidden,
   workoutId,
   workoutRevision,
   apiBaseUrl,
@@ -779,34 +781,38 @@ const WorkoutView: FC<WorkoutViewProps> = ({
                   <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <CoachingAudio
-                key={activeExercise.id}
-                disabled={!coachChatEnabled || coachMessages.some((message) => message.thinking)}
-                onListen={() => onCoachListen(activeExercise.id)}
-                panelTarget={audioPanelTarget}
-              />
-              <button
-                type="button"
-                className={`detail-coach-btn${coachChatOpen ? ' active' : ''}`}
-                aria-label={t('workout.askCoach')}
-                aria-expanded={coachChatOpen}
-                disabled={!coachChatEnabled}
-                onClick={() => {
-                  setHistoryOpen(false)
-                  setCoachChatOpen((current) => !current)
-                }}
-              >
-                <svg className="detail-coach-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path
-                    d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+              {coachChatHidden ? null : (
+                <>
+                  <CoachingAudio
+                    key={activeExercise.id}
+                    disabled={!coachChatEnabled || coachMessages.some((message) => message.thinking)}
+                    onListen={() => onCoachListen(activeExercise.id)}
+                    panelTarget={audioPanelTarget}
                   />
-                </svg>
-              </button>
+                  <button
+                    type="button"
+                    className={`detail-coach-btn${coachChatOpen ? ' active' : ''}`}
+                    aria-label={t('workout.askCoach')}
+                    aria-expanded={coachChatOpen}
+                    disabled={!coachChatEnabled}
+                    onClick={() => {
+                      setHistoryOpen(false)
+                      setCoachChatOpen((current) => !current)
+                    }}
+                  >
+                    <svg className="detail-coach-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <span className="detail-header-spacer" aria-hidden="true" />

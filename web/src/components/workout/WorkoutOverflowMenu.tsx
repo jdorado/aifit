@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n'
 
 type WorkoutOverflowMenuProps = {
   canGeneratePlan: boolean
+  showGenerateWithCoach: boolean
   canGenerateWithCoach: boolean
   canCopyLastWeek: boolean
   canClearWorkout: boolean
@@ -16,6 +17,7 @@ type WorkoutOverflowMenuProps = {
 
 const WorkoutOverflowMenu: FC<WorkoutOverflowMenuProps> = ({
   canGeneratePlan,
+  showGenerateWithCoach,
   canGenerateWithCoach,
   canCopyLastWeek,
   canClearWorkout,
@@ -168,18 +170,20 @@ const WorkoutOverflowMenu: FC<WorkoutOverflowMenuProps> = ({
             </svg>
             <span>{t('workout.generateAction')}</span>
           </button>
-          <button
-            className="header-menu-item"
-            type="button"
-            role="menuitem"
-            onClick={handleGenerateWithCoach}
-            disabled={!canGenerateWithCoach}
-          >
-            <svg className="header-menu-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4ZM5 21a7 7 0 0 1 14 0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-            <span>{t('workout.generateWithCoachAction')}</span>
-          </button>
+          {showGenerateWithCoach ? (
+            <button
+              className="header-menu-item"
+              type="button"
+              role="menuitem"
+              onClick={handleGenerateWithCoach}
+              disabled={!canGenerateWithCoach}
+            >
+              <svg className="header-menu-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4ZM5 21a7 7 0 0 1 14 0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              <span>{t('workout.generateWithCoachAction')}</span>
+            </button>
+          ) : null}
           <button
             className="header-menu-item"
             type="button"

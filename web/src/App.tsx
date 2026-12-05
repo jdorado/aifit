@@ -940,6 +940,8 @@ const App = () => {
   const [dataVersion, setDataVersion] = useState(0)
   const logPendingRef = useRef(false)
   const [activeView, setActiveView] = useState<'home' | 'workout' | 'profile'>('workout')
+  // Per-account operator switch (accounts.chat_enabled); absent means on.
+  const [accountChatEnabled, setAccountChatEnabled] = useState(true)
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null)
   const [activeEntryType, setActiveEntryType] = useState<ActiveEntryType>(null)
   const activeEntryRef = useRef<{ id: string | null, type: ActiveEntryType }>({ id: null, type: null })
@@ -1052,8 +1054,8 @@ const App = () => {
   // must carry view_progress, and edit_programs implies coach chat
   // (chat_as_coach has no new-schema equivalent). Both chat surfaces and
   // their model controls use the authorized trainee conversation.
-  const coachChatEnabled = !coachActAsLinkId
-    || (coachActAsPermissions?.view_progress === true && coachActAsPermissions?.edit_programs === true)
+  const coachChatEnabled = accountChatEnabled && (!coachActAsLinkId
+    || (coachActAsPermissions?.view_progress === true && coachActAsPermissions?.edit_programs === true))
   const modelControl = modelControlState?.linkId === coachActAsLinkId ? modelControlState.control : null
   const miniModelControl = miniModelControlState?.linkId === coachActAsLinkId ? miniModelControlState.control : null
   const setModelControl = useCallback((control: ModelControl | null) => {
@@ -1277,13 +1279,14 @@ const App = () => {
   }, [])
 
   const handleActiveViewChange = useCallback((view: 'home' | 'workout' | 'profile') => {
+    if (view === 'home' && !accountChatEnabled) return
     if (view === 'home' && coachActAsLinkId && !coachChatEnabled) return
     dismissKeyboard()
     setActiveView(view)
     resetAppViewportScroll()
     requestAnimationFrame(resetAppViewportScroll)
     window.setTimeout(resetAppViewportScroll, 250)
-  }, [coachActAsLinkId, coachChatEnabled, dismissKeyboard, resetAppViewportScroll])
+  }, [accountChatEnabled, coachActAsLinkId, coachChatEnabled, dismissKeyboard, resetAppViewportScroll])
 
   const isPlanEditableDate = useCallback((dateId?: string | null) => {
     if (!dateId) return false
@@ -4308,8 +4311,9 @@ const App = () => {
         if (cancelled) return
         const response = await apiFetch(`${API_BASE_URL}/account`, { headers })
         if (!cancelled && response.ok) {
-          const account = await response.json() as { language?: unknown }
+          const account = await response.json() as { language?: unknown, chat_enabled?: unknown }
           accountLanguageLoadedForRef.current = currentUserId
+          setAccountChatEnabled(account.chat_enabled !== false)
           if (languageEditVersionRef.current === languageEditVersion
             && (account.language === 'en' || account.language === 'es')) {
             setProfile((prev) => ({ ...prev, language: account.language as Language }))
@@ -4338,6 +4342,7 @@ const App = () => {
       return
     }
     if (activeView !== 'home' && !(activeView === 'workout' && activeEntryType === 'exercise')) return
+    if (!accountChatEnabled) return
     const load = () => {
       if (activeView === 'home') {
         refreshModelControl().catch((error) => console.warn('Ez model controls unavailable:', error))
@@ -4356,7 +4361,7 @@ const App = () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
     }
-  }, [activeView, activeEntryType, isBackendHealthy, privyAuthenticated, privyReady, refreshModelControl, refreshMiniModelControl, setModelControl, setMiniModelControl])
+  }, [accountChatEnabled, activeView, activeEntryType, isBackendHealthy, privyAuthenticated, privyReady, refreshModelControl, refreshMiniModelControl, setModelControl, setMiniModelControl])
 
   const handleAuthClick = useCallback(async () => {
     if (!privyReady) return
@@ -4368,6 +4373,7 @@ const App = () => {
         await privyLogout()
         privyAccessTokenRef.current = null
         accountLanguageLoadedForRef.current = null
+        setAccountChatEnabled(true)
         setUserEmail(null)
       } else {
         await privyLogin()
@@ -4627,11 +4633,11 @@ const App = () => {
   ])
 
   useEffect(() => {
-    if (activeView !== 'home' || !canQuerySavedWorkoutSessions || coachActAsLinkId) return
+    if (activeView !== 'home' || !accountChatEnabled || !canQuerySavedWorkoutSessions || coachActAsLinkId) return
     fetchBackendChatHistory(currentUserId).catch((error) => {
       console.warn('Chat history load failed:', error)
     })
-  }, [activeView, canQuerySavedWorkoutSessions, coachActAsLinkId, currentUserId, fetchBackendChatHistory])
+  }, [accountChatEnabled, activeView, canQuerySavedWorkoutSessions, coachActAsLinkId, currentUserId, fetchBackendChatHistory])
 
   useEffect(() => {
     purgeLegacySessionCaches()
@@ -4870,6 +4876,7 @@ const App = () => {
             canEditPlan={canEditPlanSelectedDay && !structuralEditPending}
 
             coachChatEnabled={coachChatEnabled}
+            coachChatHidden={!accountChatEnabled}
             apiBaseUrl={API_BASE_URL}
             getAuthHeaders={getPrivyAuthHeaders}
             workoutId={workoutIdByOwnerDateRef.current[`${coachActAsOwnerId ?? currentUserId}:${selectedDay?.date ?? todayId}`]}
@@ -5009,13 +5016,15 @@ const App = () => {
           coachModeActive={Boolean(coachActAsLinkId)}
           coachContextLabel={coachActAsLabel}
           onExitCoachMode={coachActAsLinkId ? handleStopCoachView : undefined}
-          disabledTab={coachActAsLinkId && !coachChatEnabled ? 'home' : null}
-          disabledNotice={coachActAsLinkId && !coachChatEnabled ? t('coach.chatDisabledNotice') : ''}
+          hiddenTab={accountChatEnabled ? null : 'home'}
+          disabledTab={accountChatEnabled && coachActAsLinkId && !coachChatEnabled ? 'home' : null}
+          disabledNotice={accountChatEnabled && coachActAsLinkId && !coachChatEnabled ? t('coach.chatDisabledNotice') : ''}
           leadingControl={coachActAsLinkId && activeView === 'home' ? null : activeView === 'home' ? (
             <ChatOverflowMenu onRefresh={handleRefreshSession} />
           ) : (
             <WorkoutOverflowMenu
               canGeneratePlan={canGenerateWorkoutSelectedDay && canQuerySavedWorkoutSessions && isBackendHealthy}
+              showGenerateWithCoach={accountChatEnabled}
               canGenerateWithCoach={canGenerateWorkoutSelectedDay && canQuerySavedWorkoutSessions && isBackendHealthy && coachChatEnabled && !(coachActAsLinkId ? (coachMessagesByScope[`coach-link:${coachActAsLinkId}`] ?? []) : messages).some((message) => message.thinking)}
               canCopyLastWeek={canGenerateWorkoutSelectedDay && canQuerySavedWorkoutSessions && isBackendHealthy}
               canClearWorkout={canClearSelectedDay && isBackendHealthy}

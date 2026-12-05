@@ -64,3 +64,10 @@ async def test_language_preference_is_saved_to_the_signed_in_account(monkeypatch
     assert await main.get_account_language(pedro_account) == {"language": "es"}
     assert await main.get_account_language(coach_account) == {"language": None}
     assert main.public_account(await main.account_for(pedro), "ready")["language"] == "es"
+
+
+def test_public_account_chat_enabled_defaults_on_and_follows_the_flag():
+    base = {"account_id": "acc_1", "tenant_id": "ten_1", "role": "administrator"}
+    assert main.public_account(base, "ready")["chat_enabled"] is True
+    assert main.public_account({**base, "chat_enabled": True}, "ready")["chat_enabled"] is True
+    assert main.public_account({**base, "chat_enabled": False}, "ready")["chat_enabled"] is False
