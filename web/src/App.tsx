@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { overlayFitScores } from './utils/exerciseFit'
 import { API_BASE_URL, apiFetch, isProd } from './api'
+import { useBackClose } from './backStack'
 import { useAuth } from './auth'
 import { marked } from 'marked'
 import { formatDurationForDisplay, normalizeWorkoutTargetText } from './utils/workoutDisplay'
@@ -958,6 +959,8 @@ const App = () => {
   const [sessionLoading, setSessionLoading] = useState(true)
   const [serverSessionLoadSettledKey, setServerSessionLoadSettledKey] = useState<string | null>(null)
   const [savedWorkoutHydrationRetry, setSavedWorkoutHydrationRetry] = useState(0)
+  // Whose week has finished its first read; until then an empty day shows a spinner.
+  const [weekLoadedFor, setWeekLoadedFor] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [modelControlState, setModelControlState] = useState<{ linkId: string | null, control: ModelControl } | null>(null)
   const [modelSelectionPending, setModelSelectionPending] = useState(false)
@@ -2760,12 +2763,14 @@ const App = () => {
 
     let cancelled = false
     let failed = false
+    const weekOwnerKey = `${currentUserId}:${coachActAsOwnerId ?? ''}`
     savedWorkoutHydrationInFlightKeyRef.current = key
 
     fetchWorkoutSessionsByDates(visibleDates)
       .then((sessions) => {
         if (cancelled || savedWorkoutHydrationInFlightKeyRef.current !== key) return
         savedWorkoutHydrationAttemptedKeysRef.current.add(key)
+        setWeekLoadedFor(weekOwnerKey)
 
         let nextDays = weekPlanRef.current.days
         const nextLogs: WeekSetLogs = { ...weekSetLogsRef.current }
@@ -2872,7 +2877,10 @@ const App = () => {
           return
         }
         const failures = savedWorkoutHydrationFailuresRef.current++
-        if (failures >= 5) return
+        if (failures >= 5) {
+          setWeekLoadedFor(weekOwnerKey)
+          return
+        }
         window.setTimeout(() => setSavedWorkoutHydrationRetry((value) => value + 1), 1000 * 2 ** failures)
       })
 
@@ -3713,6 +3721,11 @@ const App = () => {
     setSwapCandidates([])
     setSwappingCandidateId(null)
   }, [])
+
+  useBackClose(activeView !== 'workout', () => handleActiveViewChange('workout'))
+  useBackClose(Boolean(activeEntryId), hideWorkoutDetail)
+  useBackClose(swapOpen, handleCloseSwap)
+  useBackClose(workoutHistoryOpen, () => setWorkoutHistoryOpen(false))
 
   useEffect(() => {
     handleCloseSwap()
@@ -4906,7 +4919,8 @@ const App = () => {
             todayId={todayId}
             onBackToToday={() => handleSelectDay(-1, todayId)}
             hasWeekWorkouts={hasWeekWorkouts}
-            loading={sessionLoading}
+            loading={sessionLoading || (canQuerySavedWorkoutSessions && isBackendHealthy
+              && weekLoadedFor !== `${currentUserId}:${coachActAsOwnerId ?? ''}`)}
             exercises={workoutExercisesRef.current}
             extras={displayedWorkoutExtras}
             setLogs={setLogsRef.current}

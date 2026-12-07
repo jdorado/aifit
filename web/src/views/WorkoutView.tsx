@@ -2,6 +2,7 @@ import { apiFetch } from '../api'
 import type { FC } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
+import { useBackClose } from '../backStack'
 import CoachChat from '../components/workout/CoachChat'
 import CoachingAudio from '../components/workout/CoachingAudio'
 import ExerciseFeedback from '../components/workout/ExerciseFeedback'
@@ -272,6 +273,9 @@ const WorkoutView: FC<WorkoutViewProps> = ({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState(false)
+  useBackClose(addExerciseOpen, () => setAddExerciseOpen(false))
+  useBackClose(coachChatOpen, () => setCoachChatOpen(false))
+  useBackClose(historyOpen, () => setHistoryOpen(false))
   const [historySessions, setHistorySessions] = useState<ExerciseHistorySession[]>([])
   const [historyRelated, setHistoryRelated] = useState<ExerciseHistoryRelated | null>(null)
   const historyRequestRef = useRef(0)

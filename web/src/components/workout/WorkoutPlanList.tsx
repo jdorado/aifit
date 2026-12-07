@@ -979,7 +979,12 @@ const WorkoutPlanList: FC<WorkoutPlanListProps> = ({
   return (
     <section className={`workout-list ${activeEntryId ? 'hidden' : ''} ${drag ? 'is-reordering' : ''}`}>
       <div className="list-section">
-        {showEmptyState ? (
+        {hideEmptyState ? (
+          <div className="workout-loading" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span>{t('common.loadingWorkout')}</span>
+          </div>
+        ) : showEmptyState ? (
           <div className="workout-card rest-day" role="status">
             <div>
               <p className="card-label">{t('workout.emptyPlanLabel')}</p>
