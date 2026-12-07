@@ -40,19 +40,36 @@ export const setSignedOutPending = (value: boolean) => {
 }
 
 // Only a device that holds a session asks the API about it: a new visitor goes
-// straight to sign-in without waiting on that round trip.
+// straight to sign-in without waiting on that round trip. The identity it last
+// confirmed lets it open at once while the check runs.
 const DEVICE_HINT_KEY = 'aifit:device'
+const DEVICE_IDENTITY_KEY = 'aifit:device-identity'
+
+export type DeviceIdentity = { subject: string; email: string | null }
 
 const deviceHint = (value?: boolean) => {
   try {
     if (value === true) localStorage.setItem(DEVICE_HINT_KEY, '1')
-    else if (value === false) localStorage.removeItem(DEVICE_HINT_KEY)
-    else return localStorage.getItem(DEVICE_HINT_KEY) === '1'
+    else if (value === false) {
+      localStorage.removeItem(DEVICE_HINT_KEY)
+      localStorage.removeItem(DEVICE_IDENTITY_KEY)
+    } else return localStorage.getItem(DEVICE_HINT_KEY) === '1'
   } catch { /* storage unavailable: the device signs in again */ }
   return false
 }
 
-export type DeviceIdentity = { subject: string; email: string | null }
+export const hasDeviceSession = () => deviceHint()
+
+/** The identity this device's session last confirmed, or null. */
+export const cachedDeviceIdentity = (): DeviceIdentity | null => {
+  if (!deviceHint()) return null
+  try {
+    const stored = JSON.parse(localStorage.getItem(DEVICE_IDENTITY_KEY) ?? 'null') as Partial<DeviceIdentity> | null
+    return typeof stored?.subject === 'string' && stored.subject ? { subject: stored.subject, email: stored.email ?? null } : null
+  } catch {
+    return null
+  }
+}
 
 /** Who this device is, from its own session cookie (renewed by this call), or null. */
 export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
@@ -64,7 +81,10 @@ export const fetchDeviceIdentity = async (): Promise<DeviceIdentity | null> => {
       return null
     }
     const body = await response.json() as Partial<DeviceIdentity>
-    return typeof body.subject === 'string' && body.subject ? { subject: body.subject, email: body.email ?? null } : null
+    if (typeof body.subject !== 'string' || !body.subject) return null
+    const identity = { subject: body.subject, email: body.email ?? null }
+    try { localStorage.setItem(DEVICE_IDENTITY_KEY, JSON.stringify(identity)) } catch { /* opens after the check next time */ }
+    return identity
   } catch {
     return null
   }
