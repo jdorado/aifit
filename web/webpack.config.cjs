@@ -3,6 +3,7 @@ const fs = require('fs')
 const webpack = require('webpack')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
+const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const dotenv = require('dotenv')
 const repositoryRoot = path.resolve(__dirname, '..')
 const perBuildKeys = ['APP_VERSION', 'BUILD_TIME', 'VERCEL_GIT_COMMIT_SHA', 'VERCEL_GIT_COMMIT_TIMESTAMP', 'VERCEL_GIT_COMMIT_REF']
@@ -129,7 +130,9 @@ module.exports = (_env, argv) => {
         },
         {
           test: /\.css$/,
-          use: ['style-loader', 'css-loader'],
+          // Production ships CSS as its own cached file, parsed beside the
+          // scripts instead of inside them.
+          use: [mode === 'production' ? MiniCssExtractPlugin.loader : 'style-loader', 'css-loader'],
         },
         {
           test: /\.(png|jpg|jpeg|gif|svg|mp3)$/i,
@@ -141,6 +144,7 @@ module.exports = (_env, argv) => {
       ],
     },
     plugins: [
+      ...(mode === 'production' ? [new MiniCssExtractPlugin({ filename: 'assets/[name].[contenthash].css' })] : []),
       new HtmlWebpackPlugin({
         template: path.resolve(__dirname, 'public', 'index.html'),
         templateParameters: {

@@ -2,7 +2,9 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import StartupSplash from './components/StartupSplash'
-import { AuthContext, deviceAuthValue, fetchDeviceIdentity } from './auth'
+import {
+  AuthContext, cachedDeviceIdentity, deviceAuthValue, fetchDeviceIdentity, hasDeviceSession, type DeviceIdentity,
+} from './auth'
 import './style.css'
 
 const rootElement = document.querySelector<HTMLDivElement>('#app')
@@ -17,13 +19,24 @@ if (!(process.env.PRIVY_APP_ID || '').trim()) {
 
 const PrivyGate = lazy(() => import('./PrivyGate'))
 
+const signedIn = (identity: DeviceIdentity) => (
+  <AuthContext.Provider value={deviceAuthValue(identity)}><App /></AuthContext.Provider>
+)
+
 // A device that signed in before holds the API's own session cookie and opens
-// at once without the sign-in SDK; a new device signs in with Privy once.
+// without the sign-in SDK; a new device signs in with Privy once. A device that
+// knows who it is opens at once and checks its session alongside the first
+// reads; a lapsed or different session reloads into the right state.
 const start = async (): Promise<ReactNode> => {
-  const identity = await fetchDeviceIdentity()
-  if (identity) {
-    return <AuthContext.Provider value={deviceAuthValue(identity)}><App /></AuthContext.Provider>
+  const cached = cachedDeviceIdentity()
+  if (cached) {
+    void fetchDeviceIdentity().then((identity) => {
+      if (identity ? identity.subject !== cached.subject : !hasDeviceSession()) window.location.reload()
+    })
+    return signedIn(cached)
   }
+  const identity = await fetchDeviceIdentity()
+  if (identity) return signedIn(identity)
   return <Suspense fallback={<StartupSplash />}><PrivyGate /></Suspense>
 }
 
