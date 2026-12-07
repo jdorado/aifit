@@ -957,6 +957,7 @@ const App = () => {
   const [isBackendHealthy, setIsBackendHealthy] = useState(true)
   const [sessionLoading, setSessionLoading] = useState(true)
   const [serverSessionLoadSettledKey, setServerSessionLoadSettledKey] = useState<string | null>(null)
+  const [savedWorkoutHydrationRetry, setSavedWorkoutHydrationRetry] = useState(0)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [modelControlState, setModelControlState] = useState<{ linkId: string | null, control: ModelControl } | null>(null)
   const [modelSelectionPending, setModelSelectionPending] = useState(false)
@@ -1116,6 +1117,7 @@ const App = () => {
   const lastVisibilityStateRef = useRef<DocumentVisibilityState>(document.visibilityState)
   const savedWorkoutHydrationInFlightKeyRef = useRef<string | null>(null)
   const savedWorkoutHydrationAttemptedKeysRef = useRef(new Set<string>())
+  const savedWorkoutHydrationFailuresRef = useRef(0)
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null)
   const wakeLockWantedRef = useRef(false)
   const holdTimerIdRef = useRef<number | null>(null)
@@ -2757,6 +2759,7 @@ const App = () => {
     if (savedWorkoutHydrationInFlightKeyRef.current === key) return
 
     let cancelled = false
+    let failed = false
     savedWorkoutHydrationInFlightKeyRef.current = key
 
     fetchWorkoutSessionsByDates(visibleDates)
@@ -2850,12 +2853,27 @@ const App = () => {
         }
       })
       .catch((error) => {
+        failed = true
         console.warn('Saved workout hydration failed:', error)
       })
       .finally(() => {
         if (savedWorkoutHydrationInFlightKeyRef.current === key) {
           savedWorkoutHydrationInFlightKeyRef.current = null
         }
+        if (savedWorkoutHydrationAttemptedKeysRef.current.has(key)) {
+          savedWorkoutHydrationFailuresRef.current = 0
+          return
+        }
+        // The first read on open must land: a read discarded because the view
+        // changed while it was in flight runs again at once, and a failed one
+        // (a phone whose network is still waking) backs off a few times.
+        if (!failed) {
+          setSavedWorkoutHydrationRetry((value) => value + 1)
+          return
+        }
+        const failures = savedWorkoutHydrationFailuresRef.current++
+        if (failures >= 5) return
+        window.setTimeout(() => setSavedWorkoutHydrationRetry((value) => value + 1), 1000 * 2 ** failures)
       })
 
     return () => {
@@ -2873,6 +2891,7 @@ const App = () => {
     privySubjectId,
     profile.language,
     selectedDay?.date,
+    savedWorkoutHydrationRetry,
     serverSessionLoadSettledKey,
     sessionLoading,
     todayId,
